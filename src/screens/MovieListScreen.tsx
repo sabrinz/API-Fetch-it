@@ -1,88 +1,113 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, ActivityIndicator, FlatList, RefreshControl, StyleSheet } from 'react-native';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  Image,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getFilms, Film } from '../api/data';
-import MovieCard from '../components/MovieCard';
-import type { RootStackParamList } from '../../App';
+import { RootStackParamList } from '../../App';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'MovieList'>;
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-export default function MovieListScreen({ navigation }: Props) {
-  const [data, setData] = useState<Film[]>([]);
+export default function MovieListScreen() {
+  const [films, setFilms] = useState<Film[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = async () => {
-    try {
-      setError(null);
-      const films = await getFilms();
-      films.sort((a, b) => Number(b.rt_score) - Number(a.rt_score));
-      setData(films);
-    } catch (e: any) {
-      setError(e.message || 'Failed to load');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  const navigation = useNavigation<NavigationProp>();
 
   useEffect(() => {
-    load();
-  }, []);
-
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    load();
+    (async () => {
+      try {
+        const data = await getFilms();
+        setFilms(data);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator />
-        <Text style={styles.muted}>Loading movies…</Text>
-      </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.error}>Error: {error}</Text>
-        <Text style={styles.muted}>Pull to retry.</Text>
+        <ActivityIndicator size="large" />
+        <Text style={styles.muted}>Loading Ghibli movies…</Text>
       </View>
     );
   }
 
   return (
     <FlatList
-      contentContainerStyle={{ paddingVertical: 8 }}
-      data={data}
+      data={films}
       keyExtractor={(item) => item.id}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      contentContainerStyle={{ padding: 12 }}
       renderItem={({ item }) => (
-        <MovieCard
-          film={item}
-          onPress={() =>
-            navigation.navigate('MovieDetail', { id: item.id, title: item.title })
-          }
-        />
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => navigation.navigate('MovieDetail', { id: item.id, title: item.title })}
+        >
+          <Image source={{ uri: item.image }} style={styles.thumbnail} />
+          <View style={styles.info}>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.meta}>
+              Director: {item.director} • Score: {item.rt_score}
+            </Text>
+            <Text style={styles.genre}>Genre: Fantasy, Adventure</Text>
+            <Text style={styles.curator}>Curated by: Studio Ghibli</Text>
+          </View>
+        </TouchableOpacity>
       )}
-      ListHeaderComponent={
-        <Text style={styles.header}>Top Movies</Text>
-      }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
-  muted: { color: '#6B7280', marginTop: 8 },
-  error: { color: '#ef4444', fontWeight: '600' },
-  header: {
-    fontSize: 22,
-    fontWeight: '700',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  muted: { marginTop: 8, color: '#6B7280' },
+  card: {
+    flexDirection: 'row',
+    marginBottom: 12,
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    overflow: 'hidden',
+  },
+  thumbnail: {
+    width: 100,
+    height: 100,
+    backgroundColor: '#ccc',
+  },
+  info: {
+    flex: 1,
+    padding: 10,
+    justifyContent: 'center',
+  },
+  title: {
+    fontWeight: 'bold',
+    fontSize: 16,
+    marginBottom: 4,
+  },
+  meta: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  genre: {
+    fontSize: 12,
+    color: '#4B5563',
+    marginTop: 4,
+  },
+  curator: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    marginTop: 2,
   },
 });
